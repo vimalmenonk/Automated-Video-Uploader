@@ -1,0 +1,167 @@
+<Window x:Class="YouTubeShortsUploader.BulkUpdateWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Bulk Update Existing Shorts (Description &amp; Tags)"
+        Width="860" Height="760"
+        MinWidth="760" MinHeight="640"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource BgPrimaryBrush}"
+        Closing="Window_Closing">
+
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <StackPanel Grid.Row="0" Margin="0,0,0,10">
+            <TextBlock Text="Bulk Update Existing YouTube Shorts"
+                       Foreground="{StaticResource TextPrimaryBrush}"
+                       FontSize="19" FontWeight="SemiBold"/>
+            <TextBlock Text="Update descriptions and tags on your already-uploaded videos at once without losing titles, categories, or language settings."
+                       Foreground="{StaticResource TextSecondaryBrush}"
+                       FontSize="12" Margin="0,2,0,0"/>
+        </StackPanel>
+
+        <!-- Permission Warning Banner (shown only if old token lacks youtube.force-ssl) -->
+        <Border x:Name="ScopeWarningBanner" Grid.Row="1" Visibility="Collapsed"
+                Background="#2A161A" BorderBrush="#7F1D1D" BorderThickness="1"
+                CornerRadius="8" Padding="12,8" Margin="0,0,0,10">
+            <TextBlock Foreground="#FCA5A5" FontSize="12" TextWrapping="Wrap"
+                       Text="Your current YouTube login was created before bulk editing was added, so it does not yet have permission to edit videos. Close this window, click 'Reconnect Channel' once, and approve access in your browser."/>
+        </Border>
+
+        <!-- Video Loader & List -->
+        <Border Grid.Row="2" Style="{StaticResource CardStyle}" Margin="0,0,0,10" Padding="12">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <CheckBox x:Name="OnlyMatchingCheck" Content="Only match title template"
+                              IsChecked="True" VerticalAlignment="Center" Margin="0,0,14,0"/>
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+                        <TextBlock Text="Max:" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <TextBox x:Name="MaxVideosBox" Text="50" Width="54" Padding="6,4"/>
+                    </StackPanel>
+
+                    <Button x:Name="LoadButton" Grid.Column="3" Content="Load Videos from YouTube"
+                            Style="{StaticResource PrimaryButton}" Padding="14,6" FontSize="12"
+                            Margin="0,0,8,0" Click="LoadVideos_Click"/>
+                    <Button x:Name="SelectAllButton" Grid.Column="4" Content="All"
+                            Style="{StaticResource SecondaryButton}" Padding="10,5" FontSize="11.5"
+                            Margin="0,0,5,0" Click="SelectAll_Click"/>
+                    <Button x:Name="SelectNoneButton" Grid.Column="5" Content="None"
+                            Style="{StaticResource SecondaryButton}" Padding="10,5" FontSize="11.5"
+                            Click="SelectNone_Click"/>
+                </Grid>
+
+                <ListView x:Name="VideosListView" Grid.Row="1"
+                          Background="#101218" Foreground="{StaticResource TextPrimaryBrush}"
+                          BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+                          FontSize="12">
+                    <ListView.View>
+                        <GridView>
+                            <GridViewColumn Header="" Width="36">
+                                <GridViewColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                  Click="RowSelection_Changed"
+                                                  HorizontalAlignment="Center"/>
+                                    </DataTemplate>
+                                </GridViewColumn.CellTemplate>
+                            </GridViewColumn>
+                            <GridViewColumn Header="#" Width="54" DisplayMemberBinding="{Binding NumberDisplay}"/>
+                            <GridViewColumn Header="Video Title" Width="380" DisplayMemberBinding="{Binding Title}"/>
+                            <GridViewColumn Header="Desc" Width="82" DisplayMemberBinding="{Binding DescriptionStatus}"/>
+                            <GridViewColumn Header="Published" Width="135" DisplayMemberBinding="{Binding PublishedDisplay}"/>
+                        </GridView>
+                    </ListView.View>
+                </ListView>
+            </Grid>
+        </Border>
+
+        <!-- New Description & Tags -->
+        <Border Grid.Row="3" Style="{StaticResource CardStyle}" Margin="0,0,0,10" Padding="14">
+            <StackPanel>
+                <Grid Margin="0,0,0,8">
+                    <TextBlock Text="New Description &amp; Tags" Style="{StaticResource SectionTitle}" Margin="0"/>
+                    <Button Content="Use High-Views Stick Animation Preset"
+                            HorizontalAlignment="Right" Style="{StaticResource SecondaryButton}"
+                            Padding="10,4" FontSize="11.5" Click="UsePreset_Click"/>
+                </Grid>
+
+                <Grid Margin="0,0,0,4">
+                    <CheckBox x:Name="UpdateDescriptionCheck" Content="Update description (uses {n} when video matches template)"
+                              IsChecked="True" Checked="SelectionOption_Changed" Unchecked="SelectionOption_Changed"/>
+                    <TextBlock x:Name="DescLengthText" HorizontalAlignment="Right" VerticalAlignment="Center"
+                               Foreground="{StaticResource TextMutedBrush}" FontSize="11" Text="0 / 5000 chars"/>
+                </Grid>
+                <TextBox x:Name="DescriptionBox" Height="96" AcceptsReturn="True"
+                         TextWrapping="Wrap" VerticalContentAlignment="Top"
+                         VerticalScrollBarVisibility="Auto" Margin="0,0,0,10"
+                         TextChanged="MetadataField_Changed"/>
+
+                <Grid Margin="0,0,0,4">
+                    <CheckBox x:Name="UpdateTagsCheck" Content="Update tags (comma-separated)"
+                              IsChecked="True" Checked="SelectionOption_Changed" Unchecked="SelectionOption_Changed"/>
+                    <TextBlock x:Name="TagsLengthText" HorizontalAlignment="Right" VerticalAlignment="Center"
+                               Foreground="{StaticResource TextMutedBrush}" FontSize="11" Text="0 / 500 chars"/>
+                </Grid>
+                <TextBox x:Name="TagsBox" Margin="0,0,0,8" TextChanged="MetadataField_Changed"/>
+
+                <CheckBox x:Name="EnsureShortsCheck" Content="Ensure #shorts is included in description and tags"
+                          IsChecked="True" Checked="SelectionOption_Changed" Unchecked="SelectionOption_Changed"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Action Bar & Progress -->
+        <Border Grid.Row="4" Style="{StaticResource CardStyle}" Margin="0" Padding="14">
+            <StackPanel>
+                <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                        <TextBlock x:Name="StatusText" Text="Click 'Load Videos from YouTube' to preview your Shorts."
+                                   Foreground="{StaticResource TextPrimaryBrush}" FontSize="12.5" FontWeight="Medium"/>
+                        <ProgressBar x:Name="UpdateProgressBar" Minimum="0" Maximum="100" Value="0" Margin="0,6,0,0"/>
+                        <TextBlock x:Name="QuotaEstimateText" Text="0 selected · Est. quota: 0 units (50 units per updated video)"
+                                   Foreground="{StaticResource TextMutedBrush}" FontSize="11" Margin="0,4,0,0"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="ApplyButton" Content="Update Selected Videos"
+                                Style="{StaticResource PrimaryButton}" Margin="0,0,8,0"
+                                IsEnabled="False" Click="ApplyUpdates_Click"/>
+                        <Button x:Name="StopButton" Content="Stop"
+                                Style="{StaticResource StopButton}" IsEnabled="False" Click="Stop_Click"/>
+                    </StackPanel>
+                </Grid>
+
+                <TextBox x:Name="LogBox" Height="82" IsReadOnly="True"
+                         AcceptsReturn="True" TextWrapping="Wrap"
+                         VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"
+                         FontFamily="Consolas" FontSize="11" Padding="8,5"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>
