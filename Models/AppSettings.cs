@@ -37,6 +37,15 @@ public sealed class AppSettings
 
     public string ClientSecretFilePath { get; set; } = string.Empty;
 
+    /// <summary>
+    /// "broker" (one-click Sign in with Google via Auth Server) or "local_json" (own client_secret.json).
+    /// </summary>
+    public string AuthMode { get; set; } = string.IsNullOrWhiteSpace(ProductConfig.DefaultAuthBrokerUrl) ? "local_json" : "broker";
+
+    public string AuthBrokerUrl { get; set; } = ProductConfig.DefaultAuthBrokerUrl;
+
+    public string LicenseKey { get; set; } = string.Empty;
+
     public string ConnectedChannelName { get; set; } = string.Empty;
 
     public string ConnectedChannelId { get; set; } = string.Empty;

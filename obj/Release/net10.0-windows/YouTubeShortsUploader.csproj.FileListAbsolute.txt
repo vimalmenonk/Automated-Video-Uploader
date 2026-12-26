@@ -27,3 +27,4 @@ C:\Personal Projects\Automated Video Uploader\bin\Release-Next\YouTubeShortsUplo
 C:\Personal Projects\Automated Video Uploader\bin\Release-Next\YouTubeShortsUploader.runtimeconfig.json
 C:\Personal Projects\Automated Video Uploader\bin\Release-Next\YouTubeShortsUploader.dll
 C:\Personal Projects\Automated Video Uploader\bin\Release-Next\YouTubeShortsUploader.pdb
+C:\Personal Projects\Automated Video Uploader\obj\Release\net10.0-windows\YouTubeShortsUploader.sourcelink.json

@@ -63,6 +63,59 @@ public sealed class YouTubeService
         _token = SettingsStore.LoadToken();
     }
 
+    public static async Task<OAuthClientConfig> LoadBrokerConfigAsync(string brokerBaseUrl, string licenseKey, CancellationToken ct)
+    {
+        var baseUrl = NormalizeBrokerUrl(brokerBaseUrl);
+        if (string.IsNullOrEmpty(baseUrl))
+            throw new InvalidOperationException("Auth server URL is empty. Enter your deployed Cloudflare Worker URL.");
+
+        using var resp = await Http.GetAsync($"{baseUrl}/oauth/config", ct);
+        var body = await resp.Content.ReadAsStringAsync(ct);
+        if (!resp.IsSuccessStatusCode)
+            throw new InvalidOperationException($"Auth server error ({(int)resp.StatusCode}): {ExtractErrorMessage(body)}");
+
+        using var doc = JsonDocument.Parse(body);
+        var root = doc.RootElement;
+        var clientId = root.GetProperty("clientId").GetString()
+            ?? throw new InvalidDataException("Auth server did not return clientId.");
+        var authUri = root.TryGetProperty("authUri", out var au) && !string.IsNullOrWhiteSpace(au.GetString())
+            ? au.GetString()!
+            : "https://accounts.google.com/o/oauth2/v2/auth";
+
+        return new OAuthClientConfig
+        {
+            ClientId = clientId,
+            AuthUri = authUri,
+            AuthBrokerUrl = baseUrl,
+            LicenseKey = (licenseKey ?? string.Empty).Trim()
+        };
+    }
+
+    public static string NormalizeBrokerUrl(string url)
+    {
+        return (url ?? string.Empty).Trim().TrimEnd('/');
+    }
+
+    private static string ExtractErrorMessage(string body)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            if (doc.RootElement.TryGetProperty("error", out var err))
+            {
+                if (err.ValueKind == JsonValueKind.String)
+                    return err.GetString() ?? body;
+                if (err.TryGetProperty("message", out var msg))
+                    return msg.GetString() ?? body;
+            }
+        }
+        catch
+        {
+            // Return raw body
+        }
+        return string.IsNullOrWhiteSpace(body) ? "Unknown error" : body;
+    }
+
     public static OAuthClientConfig LoadClientConfig(string jsonFilePath)
     {
         if (string.IsNullOrWhiteSpace(jsonFilePath) || !File.Exists(jsonFilePath))
@@ -579,6 +632,26 @@ public sealed class YouTubeService
         if (string.IsNullOrWhiteSpace(_token.RefreshToken))
             throw new InvalidOperationException("Your YouTube session expired. Please reconnect your channel.");
 
+        if (config.IsBrokerMode)
+        {
+            var payload = new
+            {
+                refreshToken = _token.RefreshToken,
+                licenseKey = config.LicenseKey
+            };
+            using var req = new HttpRequestMessage(HttpMethod.Post, $"{NormalizeBrokerUrl(config.AuthBrokerUrl)}/oauth/refresh");
+            req.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+            using var bResp = await Http.SendAsync(req, ct);
+            var bBody = await bResp.Content.ReadAsStringAsync(ct);
+            if (!bResp.IsSuccessStatusCode)
+                throw new YouTubeApiException($"Failed to refresh session via auth server: {ExtractErrorMessage(bBody)}", bResp.StatusCode, "invalid_grant");
+
+            var bRefreshed = ParseTokenResponse(bBody, _token.RefreshToken);
+            _token = bRefreshed;
+            SettingsStore.SaveToken(bRefreshed);
+            return bRefreshed.AccessToken;
+        }
+
         var form = new Dictionary<string, string>
         {
             ["client_id"] = config.ClientId,
@@ -606,6 +679,25 @@ public sealed class YouTubeService
         string codeVerifier,
         CancellationToken ct)
     {
+        if (config.IsBrokerMode)
+        {
+            var payload = new
+            {
+                code,
+                redirectUri,
+                codeVerifier,
+                licenseKey = config.LicenseKey
+            };
+            using var req = new HttpRequestMessage(HttpMethod.Post, $"{NormalizeBrokerUrl(config.AuthBrokerUrl)}/oauth/exchange");
+            req.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+            using var bResp = await Http.SendAsync(req, ct);
+            var bBody = await bResp.Content.ReadAsStringAsync(ct);
+            if (!bResp.IsSuccessStatusCode)
+                throw new InvalidOperationException($"Auth server sign-in failed ({(int)bResp.StatusCode}): {ExtractErrorMessage(bBody)}");
+
+            return ParseTokenResponse(bBody, string.Empty);
+        }
+
         var form = new Dictionary<string, string>
         {
             ["code"] = code,

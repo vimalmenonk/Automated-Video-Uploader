@@ -2,6 +2,68 @@ using System.Text.RegularExpressions;
 
 namespace YouTubeShortsUploader.Services;
 
+public sealed class ContentPreset
+{
+    public string Name { get; init; } = string.Empty;
+    public string TitleTemplate { get; init; } = string.Empty;
+    public string DescriptionTemplate { get; init; } = string.Empty;
+    public string Tags { get; init; } = string.Empty;
+    public string CategoryId { get; init; } = "24";
+
+    public override string ToString() => Name;
+
+    public static readonly IReadOnlyList<ContentPreset> All =
+    [
+        new()
+        {
+            Name = "Stick Animation",
+            TitleTemplate = "Stick Animation #{n} #shorts",
+            DescriptionTemplate = TemplateFormatter.RecommendedStickAnimationDescription,
+            Tags = TemplateFormatter.RecommendedStickAnimationTags,
+            CategoryId = "1"
+        },
+        new()
+        {
+            Name = "Motivational / Facts",
+            TitleTemplate = "Daily Fact #{n} #shorts",
+            DescriptionTemplate =
+                "Episode #{n} — watch until the end! 🔥\n\n" +
+                "Agree or disagree? Drop your thoughts in the comments and subscribe for daily Shorts!\n\n" +
+                "👍 Like if this inspired you\n" +
+                "🔔 Subscribe for a new Short every day\n\n" +
+                "#shorts #motivation #facts #mindset #viral #trending",
+            Tags = "shorts, motivation, daily motivation, facts, interesting facts, mindset, self improvement, viral shorts, youtube shorts, trending shorts, inspiration, life lessons, daily shorts",
+            CategoryId = "27"
+        },
+        new()
+        {
+            Name = "Gaming Clips",
+            TitleTemplate = "Epic Gaming Moment #{n} #shorts",
+            DescriptionTemplate =
+                "Gaming Clip #{n} — did you catch that play? 🎮\n\n" +
+                "Rate this clip 1-10 in the comments! Subscribe for daily highlights and funny gaming moments.\n\n" +
+                "👍 Like & share with your squad\n" +
+                "🔔 Subscribe for more Shorts\n\n" +
+                "#shorts #gaming #gamingshorts #gameplay #clips #viral",
+            Tags = "shorts, gaming, gaming shorts, epic moments, gameplay, gaming clips, funny gaming, pro plays, youtube shorts, viral shorts, trending shorts, gamer",
+            CategoryId = "20"
+        },
+        new()
+        {
+            Name = "Generic Shorts",
+            TitleTemplate = "Short Video #{n} #shorts",
+            DescriptionTemplate =
+                "Watch Episode #{n}! Stay till the end... ✨\n\n" +
+                "Comment your favorite part and subscribe for more daily Shorts!\n\n" +
+                "👍 Like & share\n" +
+                "🔔 Subscribe so you never miss the next one\n\n" +
+                "#shorts #viral #trending #youtubeshorts #fyp",
+            Tags = "shorts, youtube shorts, viral shorts, trending shorts, short video, daily shorts, entertainment, trending, viral",
+            CategoryId = "24"
+        }
+    ];
+}
+
 public static class TemplateFormatter
 {
     public const int MaxTitleLength = 100;

@@ -1,0 +1,33 @@
+name = "youtube-shorts-auth-broker"
+main = "worker.js"
+compatibility_date = "2026-12-26"
+
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true
+
+[vars]
+# License mode:
+#   "kv"           -> Recommended for direct sales (UPI / WhatsApp / Razorpay / PayPal).
+#                     Unique revocable per-buyer keys with optional YouTube channel lock & expiry.
+#   "none"         -> Open / testing (no key required)
+#   "shared_key"   -> One shared key for a small group
+#   "gumroad"      -> Gumroad automatic license verification
+#   "lemonsqueezy" -> Lemon Squeezy automatic license verification
+LICENSE_PROVIDER = "kv"
+GUMROAD_PRODUCT_ID = ""
+
+# Required when LICENSE_PROVIDER = "kv":
+# Run: npx wrangler kv namespace create LICENSES
+# Then replace REPLACE_WITH_KV_NAMESPACE_ID below with the id printed by Wrangler.
+[[kv_namespaces]]
+binding = "LICENSES"
+id = "c4f891108c7e4e0994388a3e66991e70"
+
+# Add secrets via Wrangler (NEVER commit real secrets to git!):
+#   npx wrangler secret put GOOGLE_CLIENT_ID
+#   npx wrangler secret put GOOGLE_CLIENT_SECRET
+#   npx wrangler secret put ADMIN_SECRET          (strong random password for manage-licenses.ps1)
+#   npx wrangler secret put SHARED_LICENSE_KEY    (only if LICENSE_PROVIDER = "shared_key")

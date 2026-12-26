@@ -31,9 +31,11 @@ public partial class MainWindow : Window
         _settings = SettingsStore.LoadSettings();
 
         PopulateCategories();
+        PopulatePresets();
         LoadSettingsIntoUi();
         _isLoadingUi = false;
 
+        ApplyAuthModeUi();
         RefreshFolder(updateCountFromFolderHistory: false);
         UpdateTitlePreview();
         UpdateConnectionUi();
@@ -46,8 +48,29 @@ public partial class MainWindow : Window
         CategoryCombo.SelectedValuePath = nameof(CategoryOption.Id);
     }
 
+    private void PopulatePresets()
+    {
+        PresetCombo.ItemsSource = ContentPreset.All;
+        PresetCombo.DisplayMemberPath = nameof(ContentPreset.Name);
+        PresetCombo.SelectedIndex = 0;
+    }
+
     private void LoadSettingsIntoUi()
     {
+        if (ProductConfig.CustomerBuild)
+        {
+            _settings.AuthMode = "broker";
+            _settings.AuthBrokerUrl = ProductConfig.DefaultAuthBrokerUrl;
+        }
+
+        var useBroker = string.Equals(_settings.AuthMode, "broker", StringComparison.OrdinalIgnoreCase);
+        BrokerModeRadio.IsChecked = useBroker;
+        LocalJsonModeRadio.IsChecked = !useBroker;
+        AuthBrokerUrlBox.Text = string.IsNullOrWhiteSpace(_settings.AuthBrokerUrl)
+            ? ProductConfig.DefaultAuthBrokerUrl
+            : _settings.AuthBrokerUrl;
+        LicenseKeyBox.Text = _settings.LicenseKey;
+
         ClientSecretPathBox.Text = _settings.ClientSecretFilePath;
         FolderPathBox.Text = _settings.FolderPath;
         AlreadyUploadedBox.Text = _settings.GetUploadedCountForFolder(_settings.FolderPath).ToString();
@@ -80,6 +103,11 @@ public partial class MainWindow : Window
 
     private void SaveUiToSettings()
     {
+        _settings.AuthMode = ProductConfig.CustomerBuild || BrokerModeRadio.IsChecked == true ? "broker" : "local_json";
+        _settings.AuthBrokerUrl = ProductConfig.CustomerBuild && !string.IsNullOrWhiteSpace(ProductConfig.DefaultAuthBrokerUrl)
+            ? ProductConfig.DefaultAuthBrokerUrl
+            : AuthBrokerUrlBox.Text.Trim();
+        _settings.LicenseKey = LicenseKeyBox.Text.Trim();
         _settings.ClientSecretFilePath = ClientSecretPathBox.Text.Trim();
         _settings.FolderPath = FolderPathBox.Text.Trim();
         var count = ParseNonNegativeInt(AlreadyUploadedBox.Text, 0);
@@ -104,6 +132,40 @@ public partial class MainWindow : Window
         SettingsStore.SaveSettings(_settings);
     }
 
+    private void ApplyAuthModeUi()
+    {
+        var isCustomer = ProductConfig.CustomerBuild;
+        var useBroker = isCustomer || BrokerModeRadio.IsChecked == true;
+
+        AuthModePanel.Visibility = isCustomer ? Visibility.Collapsed : Visibility.Visible;
+        SetupGuideButton.Visibility = isCustomer ? Visibility.Collapsed : Visibility.Visible;
+        BrokerAuthPanel.Visibility = useBroker ? Visibility.Visible : Visibility.Collapsed;
+        LocalJsonAuthPanel.Visibility = useBroker ? Visibility.Collapsed : Visibility.Visible;
+        BrokerUrlRow.Visibility = isCustomer ? Visibility.Collapsed : Visibility.Visible;
+        LicenseKeyRow.Visibility = ProductConfig.ShowLicenseKeyField ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void AuthMode_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_isLoadingUi) return;
+        ApplyAuthModeUi();
+        SaveUiToSettings();
+    }
+
+    private async Task<OAuthClientConfig> ResolveOAuthConfigAsync(CancellationToken ct)
+    {
+        var useBroker = ProductConfig.CustomerBuild || string.Equals(_settings.AuthMode, "broker", StringComparison.OrdinalIgnoreCase);
+        if (useBroker)
+        {
+            var brokerUrl = ProductConfig.CustomerBuild && !string.IsNullOrWhiteSpace(ProductConfig.DefaultAuthBrokerUrl)
+                ? ProductConfig.DefaultAuthBrokerUrl
+                : _settings.AuthBrokerUrl;
+            return await YouTubeService.LoadBrokerConfigAsync(brokerUrl, _settings.LicenseKey, ct);
+        }
+
+        return YouTubeService.LoadClientConfig(_settings.ClientSecretFilePath);
+    }
+
     private void UpdateConnectionUi()
     {
         var connected = _youTube.IsSignedIn && !string.IsNullOrWhiteSpace(_settings.ConnectedChannelName);
@@ -119,8 +181,8 @@ public partial class MainWindow : Window
         {
             ChannelStatusDot.Fill = (Brush)FindResource("ErrorBrush");
             ChannelStatusPillText.Text = "Not connected";
-            ChannelDetailText.Text = "Connect your YouTube channel to upload videos.";
-            ConnectButton.Content = "Connect YouTube Channel";
+            ChannelDetailText.Text = "Sign in with Google to connect your YouTube channel.";
+            ConnectButton.Content = "Sign in with Google";
             DisconnectButton.IsEnabled = false;
         }
     }
@@ -299,12 +361,14 @@ public partial class MainWindow : Window
 
     private async void ConnectChannel_Click(object sender, RoutedEventArgs e)
     {
-        var secretPath = ClientSecretPathBox.Text.Trim();
-        if (string.IsNullOrWhiteSpace(secretPath) || !File.Exists(secretPath))
+        SaveUiToSettings();
+        var useBroker = ProductConfig.CustomerBuild || string.Equals(_settings.AuthMode, "broker", StringComparison.OrdinalIgnoreCase);
+
+        if (!useBroker && (string.IsNullOrWhiteSpace(_settings.ClientSecretFilePath) || !File.Exists(_settings.ClientSecretFilePath)))
         {
             var result = MessageBox.Show(
                 this,
-                "Please select your Google OAuth client_secret.json file first.\n\nWould you like to open the step-by-step Setup Guide?",
+                "Please select your Google OAuth client_secret.json file first (or switch to One-Click Sign in).\n\nWould you like to open the step-by-step Setup Guide?",
                 "OAuth Setup Needed",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Information);
@@ -313,22 +377,29 @@ public partial class MainWindow : Window
             return;
         }
 
+        ConnectButton.IsEnabled = false;
+        StatusText.Text = useBroker ? "Connecting to auth server..." : "Opening browser for Google sign-in...";
+        using var cts = new CancellationTokenSource();
+
         OAuthClientConfig config;
         try
         {
-            config = YouTubeService.LoadClientConfig(secretPath);
+            config = await ResolveOAuthConfigAsync(cts.Token);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "Invalid client_secret.json", MessageBoxButton.OK, MessageBoxImage.Error);
+            ConnectButton.IsEnabled = true;
+            StatusText.Text = "Idle — sign-in config error";
+            AppendLog($"ERROR preparing sign-in: {ex.Message}");
+            MessageBox.Show(this, ex.Message, "Sign-In Configuration Error", MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
 
-        ConnectButton.IsEnabled = false;
         StatusText.Text = "Waiting for Google sign-in in browser...";
-        AppendLog("Opening browser for Google OAuth sign-in...");
+        AppendLog(useBroker
+            ? "Opening browser for one-click Google sign-in..."
+            : "Opening browser for Google OAuth sign-in...");
 
-        using var cts = new CancellationTokenSource();
         try
         {
             var channel = await _youTube.SignInAsync(config, cts.Token);
@@ -408,14 +479,18 @@ public partial class MainWindow : Window
 
     private void UseRecommendedPreset_Click(object sender, RoutedEventArgs e)
     {
-        DescriptionTemplateBox.Text = TemplateFormatter.RecommendedStickAnimationDescription;
-        TagsBox.Text = TemplateFormatter.RecommendedStickAnimationTags;
+        var preset = PresetCombo.SelectedItem as ContentPreset ?? ContentPreset.All[0];
+        TitleTemplateBox.Text = preset.TitleTemplate;
+        DescriptionTemplateBox.Text = preset.DescriptionTemplate;
+        TagsBox.Text = preset.Tags;
+        CategoryCombo.SelectedValue = preset.CategoryId;
         PostAsShortsCheck.IsChecked = true;
         SaveUiToSettings();
-        AppendLog("Applied high-views Stick Animation description & tags preset.");
+        UpdateTitlePreview();
+        AppendLog($"Applied \"{preset.Name}\" Shorts preset.");
     }
 
-    private void BulkUpdateExisting_Click(object sender, RoutedEventArgs e)
+    private async void BulkUpdateExisting_Click(object sender, RoutedEventArgs e)
     {
         if (_isRunning) return;
 
@@ -423,14 +498,14 @@ public partial class MainWindow : Window
 
         if (!_youTube.IsSignedIn)
         {
-            MessageBox.Show(this, "Please connect your YouTube channel first.", "Channel Not Connected", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, "Please sign in with Google first.", "Channel Not Connected", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
         OAuthClientConfig config;
         try
         {
-            config = YouTubeService.LoadClientConfig(_settings.ClientSecretFilePath);
+            config = await ResolveOAuthConfigAsync(CancellationToken.None);
         }
         catch (Exception ex)
         {
@@ -482,7 +557,7 @@ public partial class MainWindow : Window
         OAuthClientConfig config;
         try
         {
-            config = YouTubeService.LoadClientConfig(_settings.ClientSecretFilePath);
+            config = await ResolveOAuthConfigAsync(CancellationToken.None);
         }
         catch (Exception ex)
         {
@@ -590,7 +665,7 @@ public partial class MainWindow : Window
 
             try
             {
-                oauthConfig = YouTubeService.LoadClientConfig(_settings.ClientSecretFilePath);
+                oauthConfig = await ResolveOAuthConfigAsync(CancellationToken.None);
             }
             catch (Exception ex)
             {

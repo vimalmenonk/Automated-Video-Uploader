@@ -1,0 +1,5 @@
+C:\Personal Projects\Automated Video Uploader\dist\CustomerBuild\YouTubeShortsUploader.exe
+C:\Personal Projects\Automated Video Uploader\dist\CustomerBuild\YouTubeShortsUploader.dll
+C:\Personal Projects\Automated Video Uploader\dist\CustomerBuild\YouTubeShortsUploader.deps.json
+C:\Personal Projects\Automated Video Uploader\dist\CustomerBuild\YouTubeShortsUploader.runtimeconfig.json
+C:\Personal Projects\Automated Video Uploader\dist\CustomerBuild\YouTubeShortsUploader.pdb

@@ -86,6 +86,9 @@ public sealed class OAuthClientConfig
     public string ClientSecret { get; init; } = string.Empty;
     public string AuthUri { get; init; } = "https://accounts.google.com/o/oauth2/v2/auth";
     public string TokenUri { get; init; } = "https://oauth2.googleapis.com/token";
+    public string AuthBrokerUrl { get; init; } = string.Empty;
+    public string LicenseKey { get; init; } = string.Empty;
+    public bool IsBrokerMode => !string.IsNullOrWhiteSpace(AuthBrokerUrl);
 }
 
 public sealed class OAuthTokenData

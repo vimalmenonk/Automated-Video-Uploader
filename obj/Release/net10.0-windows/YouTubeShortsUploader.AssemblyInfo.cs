@@ -15,7 +15,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyDescriptionAttribute(("Simple Windows desktop app to upload local videos to YouTube Shorts on a human-pa" +
     "ced schedule using the official YouTube Data API v3."))]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+0d175cd13647c35f1b2b48d7bcb5ac3004fc648e")]
 [assembly: System.Reflection.AssemblyProductAttribute("YouTube Shorts Auto Uploader")]
 [assembly: System.Reflection.AssemblyTitleAttribute("YouTubeShortsUploader")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
